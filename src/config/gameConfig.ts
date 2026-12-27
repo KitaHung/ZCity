@@ -69,6 +69,10 @@ export type ItemId =
   | 'plank'
   | 'knife'
   | 'spear'
+  | 'fire_axe'
+  | 'pistol'
+  | 'shotgun'
+  | 'ammo'
   | 'bandage'
   | 'medkit'
   | 'food'
@@ -83,13 +87,17 @@ export type ItemId =
 export interface ItemDef {
   id: ItemId;
   name: string;
-  category: 'weapon' | 'medical' | 'supply' | 'material' | 'gear';
+  category: 'weapon' | 'medical' | 'supply' | 'material' | 'gear' | 'ammo';
   color: string;
   stackable: boolean;
   maxStack: number;
   damage?: number;
   reach?: number;
   cooldown?: number;
+  ranged?: boolean;
+  pellets?: number;
+  spread?: number;
+  noiseRange?: number;
   description: string;
 }
 
@@ -141,6 +149,59 @@ export const ITEM_DEFS: Record<ItemId, ItemDef> = {
     reach: 3.3,
     cooldown: 0.52,
     description: '木棍與刀子結合，具備安全攻擊距離。',
+  },
+  fire_axe: {
+    id: 'fire_axe',
+    name: '消防斧',
+    category: 'weapon',
+    color: '#e53935',
+    stackable: false,
+    maxStack: 1,
+    damage: 44,
+    reach: 2.55,
+    cooldown: 0.62,
+    description: '鎮消防局裝備，高傷害重型近戰武器。',
+  },
+  pistol: {
+    id: 'pistol',
+    name: '警用手槍',
+    category: 'weapon',
+    color: '#90a4ae',
+    stackable: false,
+    maxStack: 1,
+    damage: 32,
+    reach: 22,
+    cooldown: 0.36,
+    ranged: true,
+    pellets: 1,
+    spread: 0.04,
+    noiseRange: 30,
+    description: '遠程單發射擊，需消耗彈藥，槍聲會吸引周圍感染者。',
+  },
+  shotgun: {
+    id: 'shotgun',
+    name: '鎮暴散彈槍',
+    category: 'weapon',
+    color: '#78909c',
+    stackable: false,
+    maxStack: 1,
+    damage: 18,
+    reach: 13,
+    cooldown: 0.78,
+    ranged: true,
+    pellets: 5,
+    spread: 0.28,
+    noiseRange: 40,
+    description: '近距離扇形爆發威力極強，但噪音非常大。',
+  },
+  ammo: {
+    id: 'ammo',
+    name: '彈藥',
+    category: 'ammo',
+    color: '#ffca28',
+    stackable: true,
+    maxStack: 40,
+    description: '供手槍與散彈槍使用的子彈。',
   },
   bandage: {
     id: 'bandage',

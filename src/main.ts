@@ -159,6 +159,8 @@ function renderHud(s: HudSnapshot): void {
     ? `<div style="margin-top:4px;font-size:0.78rem;color:#ffab91;">臨時撐住：${Math.ceil(p.tempReviveTimer)} 秒後再倒地</div>`
     : '';
   const weaponName = p.equippedWeapon ? ITEM_DEFS[p.equippedWeapon].name : '徒手';
+  const ammoCount = s.inventory.reduce((sum, sl) => (sl && sl.itemId === 'ammo' ? sum + sl.count : sum), 0);
+  const ammoTag = p.equippedWeapon && ITEM_DEFS[p.equippedWeapon].ranged ? ` · 彈藥 ${ammoCount}` : '';
   const houseTag = s.activeHouse ? `<div style="margin-top:4px;font-size:0.76rem;color:#69f0ae;">📍 ${s.activeHouse}</div>` : '';
 
   hudBars.innerHTML =
@@ -167,7 +169,7 @@ function renderHud(s: HudSnapshot): void {
     renderBar('飢餓', p.hunger, '#ffb74d') +
     renderBar('口渴', p.thirst, '#4fc3f7') +
     renderBar('電量', p.battery, '#ffee58') +
-    `<div style="margin-top:6px;font-size:0.78rem;color:#cfd8dc;">武器：${weaponName} · 燈：${p.flashlightOn ? '開' : '關'}</div>` +
+    `<div style="margin-top:6px;font-size:0.78rem;color:#cfd8dc;">武器：${weaponName}${ammoTag} · 燈：${p.flashlightOn ? '開' : '關'}</div>` +
     infRow +
     reviveRow +
     houseTag;
@@ -224,11 +226,11 @@ function renderMap(m: MapSnapshot): void {
   const W = mapCanvas.width;
   const H = mapCanvas.height;
 
-  // World coordinate bounds covering town edge -> town center
-  const minX = -32;
-  const maxX = 64;
-  const minZ = -28;
-  const maxZ = 28;
+  // World coordinate bounds covering town edge -> town center & stations
+  const minX = -28;
+  const maxX = 76;
+  const minZ = -34;
+  const maxZ = 34;
   const toX = (x: number) => ((x - minX) / (maxX - minX)) * W;
   const toY = (z: number) => ((z - minZ) / (maxZ - minZ)) * H;
   const scaleX = W / (maxX - minX);

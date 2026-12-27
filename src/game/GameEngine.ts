@@ -76,16 +76,33 @@ const INITIAL_LOOT: Omit<LootItemState, 'picked'>[] = [
   { id: 'loot_bat_1', itemId: 'battery', count: 2, x: -3.2, z: -12.0 },
   { id: 'loot_plank_1', itemId: 'plank', count: 1, x: -14.2, z: -3.2 },
   // General store (mid street)
-  { id: 'loot_bp_1', itemId: 'backpack', count: 1, x: 14.0, z: 12.2 },
-  { id: 'loot_food_2', itemId: 'food', count: 2, x: 11.4, z: 10.6 },
-  { id: 'loot_water_2', itemId: 'water', count: 2, x: 16.5, z: 10.8 },
-  { id: 'loot_bat_2', itemId: 'battery', count: 2, x: 15.0, z: 13.8 },
-  { id: 'loot_wood_2', itemId: 'wood_mat', count: 3, x: 10.2, z: 13.0 },
+  { id: 'loot_bp_1', itemId: 'backpack', count: 1, x: 13.0, z: 12.2 },
+  { id: 'loot_food_2', itemId: 'food', count: 2, x: 10.4, z: 10.6 },
+  { id: 'loot_water_2', itemId: 'water', count: 2, x: 15.5, z: 10.8 },
+  { id: 'loot_bat_2', itemId: 'battery', count: 2, x: 14.2, z: 14.2 },
+  { id: 'loot_wood_2', itemId: 'wood_mat', count: 3, x: 9.2, z: 13.5 },
   // Clinic (near town center)
-  { id: 'loot_med_1', itemId: 'medkit', count: 2, x: 24.0, z: -13.0 },
-  { id: 'loot_abx_1', itemId: 'antibiotic', count: 2, x: 21.5, z: -11.4 },
-  { id: 'loot_ser_1', itemId: 'serum', count: 1, x: 26.8, z: -12.8 },
-  { id: 'loot_knife_2', itemId: 'knife', count: 1, x: 24.2, z: -9.5 },
+  { id: 'loot_med_1', itemId: 'medkit', count: 2, x: 22.5, z: -13.0 },
+  { id: 'loot_abx_1', itemId: 'antibiotic', count: 2, x: 20.0, z: -11.4 },
+  { id: 'loot_ser_1', itemId: 'serum', count: 1, x: 25.0, z: -12.8 },
+  { id: 'loot_knife_2', itemId: 'knife', count: 1, x: 22.5, z: -9.5 },
+  // Supermarket (town center - rich food & water)
+  { id: 'loot_sup_food1', itemId: 'food', count: 4, x: 40.5, z: 18.0 },
+  { id: 'loot_sup_food2', itemId: 'food', count: 3, x: 47.5, z: 19.2 },
+  { id: 'loot_sup_water1', itemId: 'water', count: 4, x: 43.8, z: 22.8 },
+  { id: 'loot_sup_bat', itemId: 'battery', count: 3, x: 38.2, z: 23.0 },
+  { id: 'loot_sup_bp', itemId: 'backpack', count: 1, x: 49.5, z: 23.2 },
+  // Town Police Station (basic guns & ammo)
+  { id: 'loot_pol_pistol', itemId: 'pistol', count: 1, x: 40.2, z: -18.5 },
+  { id: 'loot_pol_shotgun', itemId: 'shotgun', count: 1, x: 47.6, z: -22.8 },
+  { id: 'loot_pol_ammo1', itemId: 'ammo', count: 16, x: 44.0, z: -18.0 },
+  { id: 'loot_pol_ammo2', itemId: 'ammo', count: 14, x: 48.2, z: -19.2 },
+  { id: 'loot_pol_bat', itemId: 'battery', count: 2, x: 39.2, z: -23.0 },
+  // Town Fire Station (axe, medkits, sandbags)
+  { id: 'loot_fire_axe', itemId: 'fire_axe', count: 1, x: 59.0, z: -3.5 },
+  { id: 'loot_fire_med', itemId: 'medkit', count: 2, x: 64.5, z: 2.8 },
+  { id: 'loot_fire_band', itemId: 'bandage', count: 4, x: 60.2, z: 3.2 },
+  { id: 'loot_fire_sand', itemId: 'sandbag_mat', count: 5, x: 65.8, z: -4.2 },
   // Town center plaza
   { id: 'loot_sand_2', itemId: 'sandbag_mat', count: 3, x: 37.5, z: 4.5 },
   { id: 'loot_bat_3', itemId: 'battery', count: 2, x: 45.2, z: -4.8 },
@@ -282,30 +299,47 @@ export class GameEngine {
   }
 
   private spawnInitialZombies(): void {
-    // Edge: sparse zombies; Center: denser!
-    const spawns: [number, number, boolean][] = [
-      [4, -3, false],
-      [8, 6, false],
-      [15, 2, false],
-      [20, -4, false],
-      [24, 5, false],
-      [28, -9, false],
-      [33, 2, false],
-      [36, -6, true],
-      [39, 6, false],
-      [41, -3, false],
-      [44, 4, true],
-      [46, -2, false],
-      [48, 7, false],
+    // Edge: sparse; Center / Police / Fire / Supermarket: denser!
+    const spawns: [number, number, boolean, 'civilian' | 'police' | 'runner'][] = [
+      // Edge
+      [4, -3, false, 'civilian'],
+      [8, 6, false, 'civilian'],
+      [15, 2, false, 'civilian'],
+      [20, -4, false, 'civilian'],
+      [24, 5, false, 'civilian'],
+      // Plaza
+      [33, 2, false, 'civilian'],
+      [36, -6, true, 'runner'],
+      [39, 6, false, 'civilian'],
+      [41, -3, false, 'civilian'],
+      [44, 4, true, 'runner'],
+      [46, -2, false, 'civilian'],
+      // Supermarket area (more zombies)
+      [38, 15, false, 'civilian'],
+      [44, 15.5, false, 'civilian'],
+      [48, 19, true, 'runner'],
+      [41, 22, false, 'civilian'],
+      // Police Station area (police zombies + runners)
+      [38, -14.5, false, 'police'],
+      [43, -15, false, 'police'],
+      [47, -18.5, false, 'police'],
+      [42, -22, true, 'runner'],
+      [46, -21, false, 'police'],
+      // Fire Station area
+      [55, -2, false, 'civilian'],
+      [58, 3, false, 'civilian'],
+      [62, -3, true, 'runner'],
+      [64, 2, false, 'civilian'],
+      [56, -6, false, 'civilian'],
     ];
-    spawns.forEach(([x, z, isRunner], idx) => {
+    spawns.forEach(([x, z, isRunner, variant], idx) => {
       const zState: ZombieState = {
         id: `z_${idx}`,
         x,
         z,
         angle: Math.random() * Math.PI * 2,
-        hp: isRunner ? 48 : 65,
-        maxHp: isRunner ? 48 : 65,
+        hp: variant === 'police' ? 88 : isRunner ? 48 : 65,
+        maxHp: variant === 'police' ? 88 : isRunner ? 48 : 65,
         isRunner,
         stunTimer: 0,
         alertTimer: 0,
@@ -315,7 +349,7 @@ export class GameEngine {
         hitFlash: 0,
       };
       this.zombies.push(zState);
-      const rig = createZombieRig(isRunner);
+      const rig = createZombieRig(isRunner, variant);
       rig.root.position.set(x, 0, z);
       this.zombieRigs.set(zState.id, rig);
       this.scene.add(rig.root);
@@ -824,6 +858,21 @@ export class GameEngine {
     }
   }
 
+  private spawnTracer(fromX: number, fromZ: number, toX: number, toZ: number): void {
+    const geo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(fromX, 1.05, fromZ),
+      new THREE.Vector3(toX, 1.05, toZ),
+    ]);
+    const mat = new THREE.LineBasicMaterial({ color: 0xffe082, transparent: true, opacity: 0.9 });
+    const line = new THREE.Line(geo, mat);
+    this.scene.add(line);
+    setTimeout(() => {
+      this.scene.remove(line);
+      geo.dispose();
+      mat.dispose();
+    }, 90);
+  }
+
   private tryMeleeAttack(): void {
     if (this.player.downed || this.attackCooldown > 0) return;
     const weaponId = this.player.equippedWeapon;
@@ -832,6 +881,67 @@ export class GameEngine {
     const reach = def?.reach ?? 1.5;
     this.attackCooldown = def?.cooldown ?? 0.45;
     this.player.attackAnim = 1.0;
+
+    // Ranged firearm branch
+    if (def?.ranged) {
+      if (this.countItem('ammo') <= 0) {
+        this.showToast('沒有彈藥了！請到鎮警局搜刮彈藥', 2.2);
+        return;
+      }
+      this.removeItem('ammo', 1);
+      const pellets = def.pellets ?? 1;
+      const spread = def.spread ?? 0.05;
+      const noiseRange = def.noiseRange ?? 28;
+      this.audio.playExplosion();
+
+      let hitAny = false;
+      for (let i = 0; i < pellets; i++) {
+        const ang = this.player.angle + (Math.random() - 0.5) * spread;
+        const dxDir = Math.sin(ang);
+        const dzDir = Math.cos(ang);
+        let bestZ: ZombieState | null = null;
+        let bestDist = reach;
+
+        for (const z of this.zombies) {
+          if (z.hp <= 0) continue;
+          const vx = z.x - this.player.x;
+          const vz = z.z - this.player.z;
+          const proj = vx * dxDir + vz * dzDir;
+          if (proj < 0.2 || proj > bestDist) continue;
+          const perp = Math.abs(vx * dzDir - vz * dxDir);
+          if (perp <= 0.72) {
+            bestDist = proj;
+            bestZ = z;
+          }
+        }
+
+        const endX = this.player.x + dxDir * bestDist;
+        const endZ = this.player.z + dzDir * bestDist;
+        this.spawnTracer(this.player.x, this.player.z, endX, endZ);
+
+        if (bestZ) {
+          bestZ.hp -= dmg;
+          bestZ.hitFlash = 0.2;
+          bestZ.x += dxDir * 0.45;
+          bestZ.z += dzDir * 0.45;
+          hitAny = true;
+          if (bestZ.hp <= 0) {
+            const rig = this.zombieRigs.get(bestZ.id);
+            if (rig) rig.root.visible = false;
+          }
+        }
+      }
+      // Gunshot attracts zombies inside noiseRange!
+      for (const z of this.zombies) {
+        if (z.hp <= 0) continue;
+        if (Math.hypot(z.x - this.player.x, z.z - this.player.z) <= noiseRange) {
+          z.alertTimer = 8.0;
+        }
+      }
+      if (hitAny) this.audio.playHit();
+      return;
+    }
+
     this.audio.playSwing();
 
     const fx = Math.sin(this.player.angle);
@@ -1133,8 +1243,13 @@ export class GameEngine {
         this.player.z <= h.maxZ;
       const targetOp = inside ? 0.14 : 1.0;
       h.currentOpacity += (targetOp - h.currentOpacity) * Math.min(1, dt * 8);
-      h.roofMat.opacity = h.currentOpacity;
+      for (const m of h.roofMats) m.opacity = h.currentOpacity;
     }
+
+    // Player walking leg swing animation
+    const walkSwing = moving ? Math.sin(performance.now() * (sprinting ? 0.018 : 0.012)) * 0.48 : 0;
+    this.localRig.legL.rotation.x = walkSwing;
+    this.localRig.legR.rotation.x = -walkSwing;
 
     // Radio beacon pulse
     const pulse = 0.5 + Math.sin(performance.now() * 0.006) * 0.5;
@@ -1196,6 +1311,7 @@ export class GameEngine {
       if (z.hp <= 0) continue;
       if (z.attackCooldown > 0) z.attackCooldown -= dt;
       if (z.hitFlash > 0) z.hitFlash -= dt;
+      if (z.alertTimer > 0) z.alertTimer -= dt;
 
       const rig = this.zombieRigs.get(z.id);
       if (rig) {
@@ -1212,7 +1328,7 @@ export class GameEngine {
       const dz = this.player.z - z.z;
       const dist = Math.hypot(dx, dz);
 
-      if (!this.player.downed && dist < attractRange) {
+      if (!this.player.downed && (dist < attractRange || z.alertTimer > 0)) {
         const baseSpeed = z.isRunner ? (isNight ? 5.2 : 2.9) : isNight ? 2.85 : 1.75;
         const nx = z.x + (dx / (dist || 1)) * baseSpeed * dt;
         const nz = z.z + (dz / (dist || 1)) * baseSpeed * dt;
@@ -1230,6 +1346,15 @@ export class GameEngine {
             this.player.infectionProgress = 5;
             this.showToast('警告！你被咬傷，可能感染了病毒！請尋找抗生素或血清！', 5.2);
           }
+        }
+
+        if (rig) {
+          rig.walkPhase += dt * (z.isRunner ? 11 : 6);
+          const s = Math.sin(rig.walkPhase) * 0.45;
+          rig.legL.rotation.x = s;
+          rig.legR.rotation.x = -s;
+          rig.armL.rotation.x = Math.sin(rig.walkPhase) * 0.14;
+          rig.armR.rotation.x = -Math.sin(rig.walkPhase) * 0.14;
         }
       }
 
