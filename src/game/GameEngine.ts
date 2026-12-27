@@ -33,6 +33,18 @@ import {
 } from '../types/game';
 import { buildWorld, WorldHandles } from '../world/WorldBuilder';
 
+export interface MapSnapshot {
+  player: { x: number; z: number; angle: number };
+  remotePlayers: { x: number; z: number; angle: number; name: string; downed: boolean }[];
+  houses: { name: string; minX: number; maxX: number; minZ: number; maxZ: number }[];
+  buildZone: { cx: number; cz: number; radius: number };
+  radioPos: { x: number; z: number };
+  broadcastHeard: boolean;
+  structures: { x: number; z: number; type: StructureType }[];
+  loot: { x: number; z: number }[];
+  zombies: { x: number; z: number; isRunner: boolean }[];
+}
+
 export interface HudSnapshot {
   player: PlayerState;
   inventory: (InventorySlot | null)[];
@@ -311,7 +323,11 @@ export class GameEngine {
   }
 
   public start(): void {
-    if (this.running) return;
+    this.paused = false;
+    if (this.running) {
+      this.emitHud();
+      return;
+    }
     this.running = true;
     this.lastTime = performance.now();
     this.loop(this.lastTime);
@@ -1244,6 +1260,64 @@ export class GameEngine {
     this.player.battery = 100;
     this.player.tempReviveTimer = 0;
     this.showToast('已恢復角色狀態（測試用）');
+  }
+
+  public getMapData(): MapSnapshot {
+    const t = this.worldState.timeOfDay;
+    const isNight = t >= 0.5;
+    const senseRange = isNight ? 18 : 30;
+    return {
+      player: { x: this.player.x, z: this.player.z, angle: this.player.angle },
+      remotePlayers: Array.from(this.remotePlayers.values()).map((rp) => ({
+        x: rp.x,
+        z: rp.z,
+        angle: rp.angle,
+        name: rp.name,
+        downed: rp.downed,
+      })),
+      houses: this.worldHandles.houses.map((h) => ({
+        name: h.name,
+        minX: h.minX,
+        maxX: h.maxX,
+        minZ: h.minZ,
+        maxZ: h.maxZ,
+      })),
+      buildZone: {
+        cx: this.worldHandles.buildZone.cx,
+        cz: this.worldHandles.buildZone.cz,
+        radius: this.worldHandles.buildZone.radius,
+      },
+      radioPos: { x: this.worldHandles.radioPos.x, z: this.worldHandles.radioPos.z },
+      broadcastHeard: this.worldState.broadcastHeard,
+      structures: this.structures.map((s) => ({ x: s.x, z: s.z, type: s.type })),
+      loot: this.lootItems.filter((l) => !l.picked).map((l) => ({ x: l.x, z: l.z })),
+      zombies: this.zombies
+        .filter((z) => z.hp > 0 && Math.hypot(z.x - this.player.x, z.z - this.player.z) <= senseRange)
+        .map((z) => ({ x: z.x, z: z.z, isRunner: z.isRunner })),
+    };
+  }
+
+  public async leaveGame(autoSave = true): Promise<void> {
+    if (autoSave && this.network.mode !== 'client') {
+      await saveGame(this.getSaveSnapshot()).catch(() => {});
+    }
+    this.network.disconnect();
+    this.network.mode = 'solo';
+    this.network.roomCode = '';
+    this.netStatus = '已離開遊戲';
+
+    for (const rig of this.remoteRigs.values()) {
+      this.scene.remove(rig.root);
+    }
+    this.remoteRigs.clear();
+    this.remotePlayers.clear();
+
+    this.keys.clear();
+    this.buildMode = false;
+    this.buildGhost.visible = false;
+    (this.worldHandles.buildZone.ringMesh.material as THREE.MeshBasicMaterial).opacity = 0;
+    this.paused = true;
+    this.emitHud();
   }
 
   private emitHud(): void {

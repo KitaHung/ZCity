@@ -1,6 +1,6 @@
 import './ui/styles.css';
 import { ITEM_DEFS, RECIPES, STRUCTURE_DEFS, StructureType } from './config/gameConfig';
-import { GameEngine, HudSnapshot } from './game/GameEngine';
+import { GameEngine, HudSnapshot, MapSnapshot } from './game/GameEngine';
 import { exportSaveToFile, importSaveFromFile, loadGame } from './systems/SaveSystem';
 
 const app = document.getElementById('app')!;
@@ -29,6 +29,7 @@ app.innerHTML = `
     <div class="hud-top-right">
       <div class="status-pill" id="hud-world"></div>
       <button class="btn" id="btn-open-inv">背包 [I]</button>
+      <button class="btn" id="btn-open-map">地圖 [M]</button>
       <button class="btn" id="btn-open-build">建造 [B]</button>
       <button class="btn" id="btn-open-settings">設定</button>
     </div>
@@ -36,7 +37,23 @@ app.innerHTML = `
     <div class="hud-bottom-center">
       <div class="interact-prompt" id="hud-interact" style="display:none;"></div>
       <div class="build-bar" id="hud-build-bar" style="display:none;"></div>
-      <div class="hint-bar">WASD 移動 · Shift 衝刺 · 左鍵 揮擊/放置 · F 手電筒 · 右鍵/空白鍵 瞬間強光 · E 互動/拾取/救人</div>
+      <div class="hint-bar">WASD 移動 · Shift 衝刺 · 左鍵 揮擊/放置 · F 手電筒 · 右鍵/空白鍵 瞬間強光 · E 互動 · M 地圖 · I 背包</div>
+    </div>
+  </div>
+
+  <div id="map-modal">
+    <div class="modal-header">
+      <h3>小鎮地圖（按 M 關閉）</h3>
+      <button class="btn" id="btn-close-map">關閉 [M]</button>
+    </div>
+    <canvas id="map-canvas" width="600" height="360"></canvas>
+    <div class="map-legend">
+      <span><i class="legend-dot" style="background:#4ea8de;"></i>自己</span>
+      <span><i class="legend-dot" style="background:#f4a261;"></i>隊友</span>
+      <span><i class="legend-dot" style="background:#69f0ae;"></i>安全基地範圍</span>
+      <span><i class="legend-dot" style="background:#ff5252;"></i>廣播塔 / 感染者</span>
+      <span><i class="legend-dot" style="background:#ffd54f;"></i>物資</span>
+      <span><i class="legend-dot" style="background:#bcaaa4;"></i>防禦工事</span>
     </div>
   </div>
 
@@ -91,6 +108,10 @@ app.innerHTML = `
           <input type="file" id="input-import" accept=".json" style="display:none;" />
         </label>
       </div>
+      <hr style="border-color:rgba(255,255,255,0.1);margin:14px 0;" />
+      <div class="btn-row">
+        <button class="btn danger" id="btn-leave-game" style="width:100%;">離開並結束遊戲（自動存檔並返回大廳）</button>
+      </div>
     </div>
   </div>
 `;
@@ -108,6 +129,8 @@ const invModal = document.getElementById('inv-modal')!;
 const invTitle = document.getElementById('inv-title')!;
 const invGrid = document.getElementById('inv-grid')!;
 const recipeList = document.getElementById('recipe-list')!;
+const mapModal = document.getElementById('map-modal')!;
+const mapCanvas = document.getElementById('map-canvas') as HTMLCanvasElement;
 const settingsModal = document.getElementById('settings-modal')!;
 
 let latestHud: HudSnapshot | null = null;
@@ -190,6 +213,159 @@ function renderHud(s: HudSnapshot): void {
   if (invModal.classList.contains('open')) {
     renderInventory(s);
   }
+  if (mapModal.classList.contains('open')) {
+    renderMap(engine.getMapData());
+  }
+}
+
+function renderMap(m: MapSnapshot): void {
+  const ctx = mapCanvas.getContext('2d');
+  if (!ctx) return;
+  const W = mapCanvas.width;
+  const H = mapCanvas.height;
+
+  // World coordinate bounds covering town edge -> town center
+  const minX = -32;
+  const maxX = 64;
+  const minZ = -28;
+  const maxZ = 28;
+  const toX = (x: number) => ((x - minX) / (maxX - minX)) * W;
+  const toY = (z: number) => ((z - minZ) / (maxZ - minZ)) * H;
+  const scaleX = W / (maxX - minX);
+
+  // Background
+  ctx.fillStyle = '#2d3b2b';
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle grid
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+  ctx.lineWidth = 1;
+  for (let gx = Math.ceil(minX / 10) * 10; gx <= maxX; gx += 10) {
+    ctx.beginPath();
+    ctx.moveTo(toX(gx), 0);
+    ctx.lineTo(toX(gx), H);
+    ctx.stroke();
+  }
+  for (let gz = Math.ceil(minZ / 10) * 10; gz <= maxZ; gz += 10) {
+    ctx.beginPath();
+    ctx.moveTo(0, toY(gz));
+    ctx.lineTo(W, toY(gz));
+    ctx.stroke();
+  }
+
+  // Main road & cross road
+  ctx.fillStyle = '#3b4147';
+  ctx.fillRect(toX(-52), toY(-5), 140 * scaleX, 10 * (H / (maxZ - minZ)));
+  ctx.fillRect(toX(37), toY(-40), 10 * scaleX, 80 * (H / (maxZ - minZ)));
+
+  // Town center plaza
+  ctx.fillStyle = '#565e66';
+  ctx.fillRect(toX(30), toY(-12), 24 * scaleX, 24 * (H / (maxZ - minZ)));
+
+  // Road dashes
+  ctx.strokeStyle = 'rgba(217,201,142,0.55)';
+  ctx.setLineDash([8, 10]);
+  ctx.beginPath();
+  ctx.moveTo(0, toY(0));
+  ctx.lineTo(W, toY(0));
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Safe house build zone
+  ctx.beginPath();
+  ctx.arc(toX(m.buildZone.cx), toY(m.buildZone.cz), m.buildZone.radius * scaleX, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(105,240,174,0.12)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(105,240,174,0.75)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Houses
+  ctx.font = '11px sans-serif';
+  ctx.textAlign = 'center';
+  for (const h of m.houses) {
+    const x1 = toX(h.minX);
+    const y1 = toY(h.minZ);
+    const bw = toX(h.maxX) - x1;
+    const bh = toY(h.maxZ) - y1;
+    ctx.fillStyle = '#6d5e52';
+    ctx.fillRect(x1, y1, bw, bh);
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x1, y1, bw, bh);
+    ctx.fillStyle = '#eef3f7';
+    ctx.fillText(h.name, x1 + bw / 2, y1 - 5);
+  }
+
+  // Built structures
+  ctx.fillStyle = '#d7ccc8';
+  for (const s of m.structures) {
+    ctx.fillRect(toX(s.x) - 3, toY(s.z) - 3, 6, 6);
+  }
+
+  // Unpicked loot
+  ctx.fillStyle = '#ffd54f';
+  for (const l of m.loot) {
+    ctx.beginPath();
+    ctx.arc(toX(l.x), toY(l.z), 2.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Broadcast radio tower
+  const rx = toX(m.radioPos.x);
+  const ry = toY(m.radioPos.z);
+  ctx.beginPath();
+  ctx.arc(rx, ry, 7, 0, Math.PI * 2);
+  ctx.fillStyle = m.broadcastHeard ? '#69f0ae' : '#ff5252';
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.fillText(m.broadcastHeard ? '廣播塔（已收聽）' : '市中心廣播塔', rx, ry - 11);
+
+  // Nearby zombies
+  for (const z of m.zombies) {
+    ctx.beginPath();
+    ctx.arc(toX(z.x), toY(z.z), z.isRunner ? 4.2 : 3.2, 0, Math.PI * 2);
+    ctx.fillStyle = z.isRunner ? '#ff3d00' : '#ef5350';
+    ctx.fill();
+  }
+
+  // Helper to draw directional player marker
+  const drawPlayer = (x: number, z: number, angle: number, color: string, label: string) => {
+    const px = toX(x);
+    const py = toY(z);
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(-angle + Math.PI);
+    ctx.beginPath();
+    ctx.moveTo(0, -8);
+    ctx.lineTo(6, 6);
+    ctx.lineTo(0, 3);
+    ctx.lineTo(-6, 6);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = '#fff';
+    ctx.fillText(label, px, py + 16);
+  };
+
+  // Remote teammates
+  for (const rp of m.remotePlayers) {
+    drawPlayer(rp.x, rp.z, rp.angle, rp.downed ? '#ff5252' : '#f4a261', rp.name);
+  }
+
+  // Local player
+  drawPlayer(m.player.x, m.player.z, m.player.angle, '#4ea8de', '你');
+
+  // Town edge -> center label
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.textAlign = 'left';
+  ctx.fillText('← 小鎮邊緣', 10, H - 10);
+  ctx.textAlign = 'right';
+  ctx.fillText('市中心廣場 →', W - 10, H - 10);
 }
 
 function renderInventory(s: HudSnapshot): void {
@@ -234,14 +410,24 @@ function enterGame(): void {
 
 function toggleInv(): void {
   invModal.classList.toggle('open');
+  mapModal.classList.remove('open');
   settingsModal.classList.remove('open');
-  engine.setPaused(invModal.classList.contains('open') || settingsModal.classList.contains('open'));
+  engine.setPaused(invModal.classList.contains('open') || settingsModal.classList.contains('open') || mapModal.classList.contains('open'));
   if (invModal.classList.contains('open') && latestHud) renderInventory(latestHud);
+}
+
+function toggleMap(): void {
+  const open = mapModal.classList.toggle('open');
+  invModal.classList.remove('open');
+  settingsModal.classList.remove('open');
+  engine.setPaused(open);
+  if (open) renderMap(engine.getMapData());
 }
 
 function toggleSettings(): void {
   const open = settingsModal.classList.toggle('open');
   invModal.classList.remove('open');
+  mapModal.classList.remove('open');
   engine.setPaused(open);
   if (open) {
     (document.getElementById('cfg-day-min') as HTMLInputElement).value = String(engine.config.dayDurationMinutes);
@@ -304,16 +490,37 @@ document.getElementById('btn-join')!.addEventListener('click', async () => {
 // Top-right controls
 document.getElementById('btn-open-inv')!.addEventListener('click', toggleInv);
 document.getElementById('btn-close-inv')!.addEventListener('click', toggleInv);
+document.getElementById('btn-open-map')!.addEventListener('click', toggleMap);
+document.getElementById('btn-close-map')!.addEventListener('click', toggleMap);
 document.getElementById('btn-open-build')!.addEventListener('click', () => engine.toggleBuildMode());
 document.getElementById('btn-open-settings')!.addEventListener('click', toggleSettings);
 document.getElementById('btn-close-settings')!.addEventListener('click', toggleSettings);
+
+document.getElementById('btn-leave-game')!.addEventListener('click', async () => {
+  settingsModal.classList.remove('open');
+  invModal.classList.remove('open');
+  mapModal.classList.remove('open');
+  await engine.leaveGame(true);
+  hud.classList.remove('visible');
+  lobbyOverlay.style.display = 'flex';
+  lobbyMsg.textContent = '已離開並自動儲存進度';
+  const save = await loadGame();
+  if (save) {
+    const btnCont = document.getElementById('btn-continue')!;
+    btnCont.style.display = 'block';
+    btnCont.textContent = `繼續存檔（第 ${save.world.day} 天）`;
+  }
+});
 
 window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyI' || e.code === 'Tab') {
     e.preventDefault();
     if (hud.classList.contains('visible')) toggleInv();
+  } else if (e.code === 'KeyM') {
+    if (hud.classList.contains('visible')) toggleMap();
   } else if (e.code === 'Escape') {
     if (invModal.classList.contains('open')) toggleInv();
+    else if (mapModal.classList.contains('open')) toggleMap();
     else if (settingsModal.classList.contains('open')) toggleSettings();
   }
 });

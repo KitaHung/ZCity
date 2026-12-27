@@ -243,8 +243,8 @@ html, body, #app {
   border-radius: 999px;
 }
 
-/* Inventory & Craft Drawer */
-#inv-modal, #settings-modal {
+/* Inventory, Map & Settings Drawer */
+#inv-modal, #settings-modal, #map-modal {
   position: fixed;
   top: 50%;
   left: 50%;
@@ -261,8 +261,43 @@ html, body, #app {
   box-shadow: 0 20px 55px rgba(0, 0, 0, 0.65);
 }
 
-#inv-modal.open, #settings-modal.open {
+#map-modal {
+  width: min(640px, 94vw);
+}
+
+#inv-modal.open, #settings-modal.open, #map-modal.open {
   display: block;
+}
+
+#map-canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #232d22;
+}
+
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 10px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.map-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legend-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
 }
 
 .modal-header {
